@@ -5,15 +5,15 @@ from pathlib import Path
 import re
 import subprocess
 
-from launcher_version import read_launcher_version
+from launcher_version import read_launcher_version, version_channel
 from verify_installers import verify as verify_installers
 
 PLATFORMS = ("linux-x64", "windows-x64", "macos-arm64")
 
 
 def preview_tag(channel, version, run, attempt):
-    if channel not in ("dev", "snapshot"):
-        raise ValueError("Only DEV and SNAPSHOT are preview channels")
+    if channel == "release" or channel != version_channel(version):
+        raise ValueError("Preview channel must match the prerelease version")
     if not re.fullmatch(r"[1-9][0-9]*", run) or not re.fullmatch(r"[1-9][0-9]*", attempt):
         raise ValueError("Invalid CI build identity")
     return f"{channel}-{run}.{attempt}-v{version}"
@@ -43,7 +43,7 @@ def publish(channel, version, run, attempt, commit, assets, installers=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--channel", required=True, choices=("dev", "snapshot"))
+    parser.add_argument("--channel", required=True, choices=("dev", "snapshot", "wip"))
     parser.add_argument("--run", required=True)
     parser.add_argument("--attempt", required=True)
     parser.add_argument("--commit", required=True)

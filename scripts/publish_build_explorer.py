@@ -10,7 +10,7 @@ import re
 import subprocess
 import tempfile
 
-from launcher_version import read_launcher_version, validate_git_ref
+from launcher_version import read_launcher_version, validate_git_ref, version_channel
 from package_installers import INSTALLERS
 
 INSTALLER_SIGNATURES = {
@@ -34,13 +34,10 @@ def prepare(directory, env, version_file=None):
         raise ValueError('Expected full source commit SHA')
     ref = env['GITHUB_REF']
     version = read_launcher_version(version_file) if version_file is not None else read_launcher_version()
-    if ref.startswith('refs/tags/v'):
-        validate_git_ref(version, ref)
-        channel = 'snapshot' if '-' in version.partition('+')[0] else 'release'
-    elif ref == 'refs/heads/main':
-        channel = 'snapshot'
-    else:
+    if ref != 'refs/heads/main' and not ref.startswith('refs/tags/v'):
         raise ValueError('Publication is restricted to main and version tags')
+    validate_git_ref(version, ref)
+    channel = version_channel(version)
     timestamp = datetime.now(timezone.utc).isoformat()
     filename_version = version.replace('+', '_')
     result = []

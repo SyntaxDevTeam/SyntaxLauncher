@@ -64,7 +64,16 @@ abstract class GenerateLauncherBuildInfo : DefaultTask() {
         }
         val channel = updateChannel.get()
         val attempt = buildAttempt.get()
-        require(channel in setOf("stable", "snapshot", "dev"))
+        val base = value.substringBefore('+')
+        val expectedChannel = when {
+            '-' !in base -> "stable"
+            base.endsWith("-DEV", ignoreCase = true) -> "dev"
+            base.endsWith("-WIP", ignoreCase = true) -> "wip"
+            else -> "snapshot"
+        }
+        require(channel.isEmpty() || channel == expectedChannel) {
+            "launcherUpdateChannel must match the version $value ($expectedChannel)."
+        }
         require(attempt.matches(Regex("[1-9][0-9]*")))
         val build = buildNumber.get()
         val commit = commitSha.get()
@@ -80,14 +89,14 @@ abstract class GenerateLauncherBuildInfo : DefaultTask() {
         }
         destination.file("launcher-build.properties").get().asFile.apply {
             parentFile.mkdirs()
-            writeText("version=$value\nbuild=$build\ncommit=$commit\nchannel=$channel\nattempt=$attempt\ndiscordApplicationId=$discord\n")
+            writeText("version=$value\nbuild=$build\ncommit=$commit\nchannel=$expectedChannel\nattempt=$attempt\ndiscordApplicationId=$discord\n")
         }
     }
 }
 val generateLauncherBuildInfo = tasks.register<GenerateLauncherBuildInfo>("generateLauncherBuildInfo") {
     releaseVersion.set(launcherVersion)
     buildNumber.set(launcherBuildNumber)
-    updateChannel.set(providers.gradleProperty("launcherUpdateChannel").orElse("stable"))
+    updateChannel.set(providers.gradleProperty("launcherUpdateChannel").orElse(""))
     buildAttempt.set(providers.environmentVariable("GITHUB_RUN_ATTEMPT").orElse("1"))
     discordId.set(discordApplicationId)
     commitSha.set(launcherCommit)

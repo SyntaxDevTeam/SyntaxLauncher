@@ -6,12 +6,6 @@ on:
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
-    inputs:
-      preview_channel:
-        description: Preview channel to publish from main
-        type: choice
-        options: [snapshot, dev]
-        default: snapshot
 
 permissions:
   contents: read
@@ -33,34 +27,26 @@ jobs:
       - name: Validate the version and select the update channel
         id: channel
         shell: bash
-        env:
-          REQUESTED_PREVIEW: ${{ inputs.preview_channel }}
         run: |
           set -euo pipefail
           version="$(python3 scripts/launcher_version.py --github-ref "$GITHUB_REF")"
+          build_channel="$(python3 scripts/launcher_version.py --channel)"
           preview_channel=""
-          build_channel=dev
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            if [[ "${version%%+*}" == *-* ]]; then
-              build_channel=snapshot
-              preview_channel=snapshot
-            else
-              if [[ "${version%%.*}" != 0 ]]; then
-                echo "::error::Stable 1.x and later require maintainer approval of the outstanding release acceptance checks."
-                exit 1
-              fi
-              build_channel=stable
+          if [[ "$build_channel" == release ]]; then
+            # Keep the existing launcher preference ID for release builds.
+            build_channel=stable
+            if [[ "$GITHUB_REF" == refs/tags/v* && "${version%%.*}" != 0 ]]; then
+              echo "::error::Stable 1.x and later require maintainer approval of the outstanding release acceptance checks."
+              exit 1
             fi
-          elif [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" == push ]]; then
-            preview_channel=dev
-          elif [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            preview_channel="$REQUESTED_PREVIEW"
-            [[ "$preview_channel" == snapshot || "$preview_channel" == dev ]]
-            build_channel="$preview_channel"
+          elif [[ "$GITHUB_REF" == refs/heads/main || "$GITHUB_REF" == refs/tags/v* ]]; then
+            preview_channel="$build_channel"
           fi
           echo "launcher_version=$version" >> "$GITHUB_OUTPUT"
           echo "preview_channel=$preview_channel" >> "$GITHUB_OUTPUT"
           echo "build_channel=$build_channel" >> "$GITHUB_OUTPUT"
+      - name: Test channel selection
+        run: python3 -m unittest discover -s tests -p test_release_channels.py
       - name: Validate packaging shell scripts before building
         run: |
           bash -n packaging/smoke-linux.sh
@@ -324,7 +310,7 @@ jobs:
 
 
   publish-preview:
-    name: Publish verified DEV or SNAPSHOT channel
+    name: Publish verified preview channel
     needs: [metadata, distributables]
     if: needs.metadata.outputs.preview_channel != ''
     runs-on: ubuntu-26.04

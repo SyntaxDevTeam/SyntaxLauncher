@@ -37,11 +37,12 @@ class LauncherUpdateChannelPickerTest {
             var scene = scene()
             try {
                 val title = strings.text("updates.channel")
-                scene.until { it.any { node -> node.label() == "$title: Stable" } }
-                scene.click("$title: Stable")
-                scene.until { it.any { node -> node.label() == "Stable" } }
-                scene.click("Stable")
+                scene.until { it.any { node -> node.label() == "$title: Release" } }
+                scene.click("$title: Release")
+                scene.until { it.any { node -> node.label() == "Release" } }
+                scene.click("Release")
                 scene.until { it.any { node -> node.label() == "DEV" } }
+                scene.until { it.any { node -> node.label() == "WIP" } }
                 scene.click("DEV")
                 scene.until { it.any { node -> node.label() == strings.text("updates.restart") } &&
                     it.none { node -> node.label() == "SNAPSHOT" } }

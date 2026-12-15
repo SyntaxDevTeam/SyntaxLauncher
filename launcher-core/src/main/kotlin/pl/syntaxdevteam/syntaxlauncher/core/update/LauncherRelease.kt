@@ -71,7 +71,7 @@ enum class UpdatePlatform(val id: String, val executable: String) {
 }
 
 enum class LauncherUpdateChannel(val id: String, val label: String) {
-    STABLE("stable", "Stable"), SNAPSHOT("snapshot", "SNAPSHOT"), DEV("dev", "DEV");
+    STABLE("stable", "Release"), SNAPSHOT("snapshot", "SNAPSHOT"), DEV("dev", "DEV"), WIP("wip", "WIP");
 
     companion object {
         fun fromId(id: String): LauncherUpdateChannel = entries.singleOrNull { it.id == id }

@@ -35,6 +35,18 @@ def read_launcher_version(path=VERSION_FILE):
     return parse_launcher_version(Path(path).read_text(encoding="utf-8"))
 
 
+def version_channel(version):
+    """Classify the final prerelease suffix, ignoring SemVer build metadata."""
+    match = SEMVER.fullmatch(version)
+    if not match:
+        raise ValueError(f"Invalid launcherVersion SemVer: {version}")
+    prerelease = match.group(4)
+    if not prerelease:
+        return "release"
+    suffix = prerelease.rsplit("-", 1)[-1].lower()
+    return suffix if suffix in ("dev", "wip") else "snapshot"
+
+
 def validate_git_ref(version, ref):
     if ref.startswith("refs/tags/"):
         if ref != "refs/tags/v" + version:
@@ -47,8 +59,10 @@ def validate_git_ref(version, ref):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--github-ref", default="", help="Optional GitHub ref for tag/version validation")
+    parser.add_argument("--channel", action="store_true", help="Print the publication channel")
     args = parser.parse_args()
-    print(validate_git_ref(read_launcher_version(), args.github_ref))
+    version = validate_git_ref(read_launcher_version(), args.github_ref)
+    print(version_channel(version) if args.channel else version)
 
 
 if __name__ == "__main__":
