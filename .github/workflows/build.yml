@@ -254,6 +254,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
           pattern: syntaxlauncher-update-*
@@ -264,9 +267,6 @@ jobs:
           pattern: syntaxlauncher-portable-*
           path: release-assets
           merge-multiple: true
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
           pattern: native-installers-*-${{ github.sha }}
@@ -294,8 +294,25 @@ jobs:
           tag_sha="$(gh api "repos/$GH_REPO/commits/$RELEASE_TAG" --jq '.sha')"
           test "$tag_sha" = "$GITHUB_SHA"
 
-          if gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft' > existing-release.txt 2>/dev/null; then
-            test "$(cat existing-release.txt)" = true
+          if gh release view "$RELEASE_TAG" --json isDraft,isPrerelease,assets > existing-release.json; then
+            jq -e '.isPrerelease == false' existing-release.json >/dev/null
+            if jq -e '.isDraft == false' existing-release.json >/dev/null; then
+              # A manually published stable release may contain only native installers.
+              # Keep its files, notes and latest status intact. Never replace a public ZIP.
+              missing=()
+              for bundle in release-assets/syntaxlauncher-update-*.zip; do
+                name="${bundle##*/}"
+                if jq -e --arg name "$name" 'any(.assets[]; .name == $name)' existing-release.json >/dev/null; then
+                  echo "Keeping published $name"
+                else
+                  missing+=("$bundle")
+                fi
+              done
+              if (( ${#missing[@]} )); then
+                gh release upload "$RELEASE_TAG" "${missing[@]}"
+              fi
+              exit 0
+            fi
           else
             gh release create "$RELEASE_TAG" --verify-tag --draft --generate-notes \
               --notes "<!-- syntaxlauncher-build:$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT -->" \

@@ -178,7 +178,13 @@ class GitHubLauncherReleases(private val client: HttpClient) {
             version = LauncherVersion.parse(match.groupValues[2])
         }
         val asset = release.assets.singleOrNull { it.name == assetName && it.state == "uploaded" }
-            ?: return null // A release without the complete update protocol is not auto-installable.
+            ?: run {
+                if (channel == LauncherUpdateChannel.STABLE) {
+                    org.slf4j.LoggerFactory.getLogger(GitHubLauncherReleases::class.java)
+                        .warn("Stable release {} has no unique uploaded asset {}", release.tag, assetName)
+                }
+                return null
+            }
         val digest = asset.digest?.removePrefix("sha256:")
         require(asset.digest?.startsWith("sha256:") == true && digest!!.matches(Regex("[a-fA-F0-9]{64}"))) {
             "This release does not have a verified SHA-256 update digest."

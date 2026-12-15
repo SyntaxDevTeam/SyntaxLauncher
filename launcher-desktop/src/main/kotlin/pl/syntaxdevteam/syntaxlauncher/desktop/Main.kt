@@ -103,8 +103,8 @@ fun main(args: Array<String>) {
             selectedChannel = { preferences.initializeUpdateChannel(LauncherBuildInfo.updateChannel) },
             currentChannel = LauncherBuildInfo.updateChannel, currentBuild = LauncherBuildInfo.revision)
     } else {
-        if (packaged) startupLog.info("Automatic update check skipped: enabled={}, platform={}",
-            automaticUpdates, updatePlatform?.id ?: "unsupported")
+        startupLog.info("Automatic update check skipped: enabled={}, packaged={}, platform={}, arch={}",
+            automaticUpdates, packaged, updatePlatform?.id ?: "unsupported", System.getProperty("os.arch"))
         null
     }
     val processManager = MinecraftProcessManager(paths.logsDir)
